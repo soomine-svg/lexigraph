@@ -1,5 +1,5 @@
 // Lexigraph Service Worker
-const CACHE_NAME = 'lexigraph-v1';
+const CACHE_NAME = 'lexigraph-v2';
 const ASSETS = [
   './',
   './index.html',

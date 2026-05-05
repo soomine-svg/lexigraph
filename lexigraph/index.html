@@ -410,6 +410,49 @@ body {
   font-size: 11px; color: var(--ink-faint); margin-left: 12px;
 }
 
+/* バックアップ画面 */
+.backup-card {
+  background: var(--paper-light); border: 1px solid var(--line);
+  border-radius: 6px; padding: 24px; margin-bottom: 16px;
+}
+.backup-section { text-align: center; margin-bottom: 24px; }
+.backup-label {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 12px; color: var(--ink-faint); letter-spacing: 0.15em;
+  text-transform: uppercase; margin-bottom: 8px;
+}
+.backup-stat {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 32px; font-weight: 500; color: var(--accent); line-height: 1;
+}
+.backup-actions {
+  display: flex; flex-direction: column; gap: 10px;
+}
+.backup-divider {
+  height: 1px; background: var(--line); margin: 24px 0 20px;
+}
+.backup-info { font-size: 14px; color: var(--ink-soft); }
+.info-title {
+  font-family: 'Shippori Mincho', serif;
+  font-weight: 600; color: var(--ink); margin-bottom: 10px; font-size: 14px;
+}
+.info-text {
+  line-height: 1.6; margin-bottom: 10px;
+  font-family: 'Shippori Mincho', serif; font-size: 13px;
+}
+.info-text strong { color: var(--ink); font-weight: 600; }
+.backup-message {
+  padding: 12px 16px; border-radius: 4px;
+  font-family: 'Shippori Mincho', serif; font-size: 13px;
+  display: none; text-align: center;
+}
+.backup-message.success {
+  display: block; background: #6b8e5a; color: white;
+}
+.backup-message.error {
+  display: block; background: var(--accent); color: white;
+}
+
 /* レスポンシブ */
 @media (max-width: 380px) {
   .word-en { font-size: 36px; }
@@ -453,6 +496,7 @@ body {
     <div class="action-row">
       <button class="action-btn" id="btnSearch"><span class="icon">🔍</span>検索</button>
       <button class="action-btn" id="btnReview"><span class="icon">🔄</span>復習クイズ</button>
+      <button class="action-btn" id="btnBackup"><span class="icon">💾</span>バックアップ</button>
     </div>
 
     <div class="section-label">CATEGORIES</div>
@@ -503,6 +547,51 @@ body {
     </div>
     <input type="text" class="search-input" id="searchInput" placeholder="英語または日本語で検索..." autocomplete="off">
     <div class="search-results" id="searchResults"></div>
+  </main>
+
+  <!-- バックアップ画面 -->
+  <main class="view" id="view-backup">
+    <div class="study-header">
+      <button class="back-btn" id="btnBackBackup">← <span>戻る</span></button>
+      <div class="study-title-wrap">
+        <div class="study-title">バックアップと復元</div>
+      </div>
+      <span style="width: 60px"></span>
+    </div>
+
+    <div class="backup-card">
+      <div class="backup-section">
+        <div class="backup-label">学習データ</div>
+        <div class="backup-stat" id="backupStat">読み込み中...</div>
+      </div>
+
+      <div class="backup-actions">
+        <button class="action-card-btn primary" id="btnExport">
+          <span style="font-size: 18px;">⬇</span> エクスポート(保存)
+        </button>
+        <button class="action-card-btn" id="btnImport">
+          <span style="font-size: 18px;">⬆</span> インポート(復元)
+        </button>
+        <input type="file" id="fileInput" accept=".json" style="display: none;">
+      </div>
+
+      <div class="backup-divider"></div>
+
+      <div class="backup-info">
+        <p class="info-title">使い方</p>
+        <p class="info-text">
+          <strong>エクスポート</strong>: 「覚えた」マークをつけた単語の記録をJSONファイルとしてダウンロードします。日付入りのファイル名で保存されます。
+        </p>
+        <p class="info-text">
+          <strong>インポート</strong>: ダウンロードしたJSONファイルを読み込んで、学習記録を復元します。現在の記録は上書きされます。
+        </p>
+        <p class="info-text" style="margin-top: 12px; padding: 10px; background: var(--paper-dark); border-radius: 4px; font-size: 12px;">
+          ⚠️ 大事なデータは月に1回程度エクスポートしておくことをおすすめします。ブラウザのキャッシュ削除や端末変更でデータが失われるのを防げます。
+        </p>
+      </div>
+    </div>
+
+    <div id="backupMessage" class="backup-message"></div>
   </main>
 </div>
 
@@ -955,6 +1044,123 @@ document.getElementById('searchInput').addEventListener('input', (e) => {
 
 document.getElementById('btnBackSearch').addEventListener('click', () => {
   renderHome(); showView('view-home');
+});
+
+// ============ バックアップ機能 ============
+document.getElementById('btnBackup').addEventListener('click', () => {
+  showView('view-backup');
+  updateBackupStat();
+  document.getElementById('backupMessage').style.display = 'none';
+  document.getElementById('backupMessage').className = 'backup-message';
+});
+
+document.getElementById('btnBackBackup').addEventListener('click', () => {
+  renderHome(); showView('view-home');
+});
+
+function updateBackupStat() {
+  const learnedCount = Object.keys(progress.learned).length;
+  document.getElementById('backupStat').textContent = `${learnedCount} 語を記録中`;
+}
+
+function showBackupMessage(text, type) {
+  const el = document.getElementById('backupMessage');
+  el.textContent = text;
+  el.className = 'backup-message ' + type;
+  setTimeout(() => {
+    el.className = 'backup-message';
+  }, 4000);
+}
+
+document.getElementById('btnExport').addEventListener('click', () => {
+  try {
+    const exportData = {
+      app: 'lexigraph',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      learnedCount: Object.keys(progress.learned).length,
+      progress: progress
+    };
+    const json = JSON.stringify(exportData, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+
+    const today = new Date();
+    const dateStr = today.getFullYear() + '-' +
+      String(today.getMonth() + 1).padStart(2, '0') + '-' +
+      String(today.getDate()).padStart(2, '0');
+    const filename = `lexigraph_backup_${dateStr}.json`;
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showBackupMessage(`✓ ${filename} を保存しました`, 'success');
+  } catch (err) {
+    showBackupMessage('エクスポートに失敗しました: ' + err.message, 'error');
+  }
+});
+
+document.getElementById('btnImport').addEventListener('click', () => {
+  document.getElementById('fileInput').click();
+});
+
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+
+      // バリデーション
+      if (data.app !== 'lexigraph') {
+        showBackupMessage('Lexigraph のバックアップファイルではありません', 'error');
+        return;
+      }
+      if (!data.progress || typeof data.progress !== 'object') {
+        showBackupMessage('ファイル形式が正しくありません', 'error');
+        return;
+      }
+
+      // 確認ダイアログ
+      const learnedCount = Object.keys(data.progress.learned || {}).length;
+      const exportDate = data.exportedAt ? new Date(data.exportedAt).toLocaleDateString('ja-JP') : '不明';
+      const ok = confirm(
+        `以下のデータを復元します:\n\n` +
+        `エクスポート日: ${exportDate}\n` +
+        `記録単語数: ${learnedCount}語\n\n` +
+        `現在の学習記録は上書きされます。続けますか?`
+      );
+      if (!ok) {
+        document.getElementById('fileInput').value = '';
+        return;
+      }
+
+      // インポート実行
+      progress = {
+        learned: data.progress.learned || {},
+        lastSeen: data.progress.lastSeen || {}
+      };
+      saveProgress(progress);
+      updateBackupStat();
+      showBackupMessage(`✓ ${learnedCount}語の記録を復元しました`, 'success');
+      document.getElementById('fileInput').value = '';
+    } catch (err) {
+      showBackupMessage('ファイルの読み込みに失敗しました: ' + err.message, 'error');
+      document.getElementById('fileInput').value = '';
+    }
+  };
+  reader.onerror = () => {
+    showBackupMessage('ファイルの読み込みエラー', 'error');
+    document.getElementById('fileInput').value = '';
+  };
+  reader.readAsText(file);
 });
 
 // ============ 初期化 ============
