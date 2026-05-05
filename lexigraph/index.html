@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#3a322a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<title>Lexigraph - 英単語図鑑</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Shippori+Mincho:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #f5efe4;
+  --paper-light: #faf6ec;
+  --paper-dark: #e8dfce;
+  --ink: #2a2520;
+  --ink-soft: #4a4239;
+  --ink-faint: #8a7f70;
+  --accent: #8b3a2e;
+  --accent-soft: #c47c5c;
+  --gold: #b8924a;
+  --line: #c9bfac;
+  --shadow: rgba(58, 50, 42, 0.12);
+  --shadow-strong: rgba(58, 50, 42, 0.25);
+}
+
+[data-theme="dark"] {
+  --paper: #1f1c18;
+  --paper-light: #2a2620;
+  --paper-dark: #15130f;
+  --ink: #e8dfce;
+  --ink-soft: #c9bfac;
+  --ink-faint: #8a7f70;
+  --accent: #d97757;
+  --accent-soft: #e8a98a;
+  --gold: #d4b06a;
+  --line: #4a4239;
+  --shadow: rgba(0, 0, 0, 0.4);
+  --shadow-strong: rgba(0, 0, 0, 0.6);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Crimson Pro', 'Shippori Mincho', serif;
+  min-height: 100vh;
+  overscroll-behavior: none;
+}
+
+body {
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(184, 146, 74, 0.04) 0%, transparent 40%),
+    radial-gradient(circle at 80% 70%, rgba(139, 58, 46, 0.03) 0%, transparent 40%),
+    repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(58, 50, 42, 0.008) 2px, rgba(58, 50, 42, 0.008) 4px);
+}
+
+#app { max-width: 720px; margin: 0 auto; padding: 0; min-height: 100vh; position: relative; }
+
+/* ヘッダー */
+.app-header {
+  padding: 28px 24px 20px;
+  text-align: center;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+}
+.app-header::after {
+  content: ""; position: absolute; bottom: -3px; left: 50%; transform: translateX(-50%);
+  width: 60px; height: 1px; background: var(--gold);
+}
+.app-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 38px; font-weight: 500; letter-spacing: 0.04em;
+  color: var(--ink); line-height: 1;
+}
+.app-title em { font-style: italic; color: var(--accent); font-weight: 400; }
+.app-subtitle {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 12px; letter-spacing: 0.4em; color: var(--ink-faint);
+  margin-top: 8px; text-transform: uppercase;
+}
+.theme-toggle {
+  position: absolute; top: 28px; right: 20px;
+  background: none; border: 1px solid var(--line);
+  width: 36px; height: 36px; border-radius: 50%;
+  font-size: 16px; cursor: pointer; color: var(--ink);
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.3s ease;
+}
+.theme-toggle:hover { background: var(--paper-dark); transform: rotate(15deg); }
+
+/* カテゴリ画面 */
+.view { display: none; padding: 24px; animation: fadeIn 0.4s ease; }
+.view.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+.section-label {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 11px; letter-spacing: 0.5em; color: var(--ink-faint);
+  text-transform: uppercase; margin: 12px 0 16px; text-align: center;
+}
+.section-label::before, .section-label::after {
+  content: "—"; margin: 0 12px; opacity: 0.5;
+}
+
+.category-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px;
+  margin-bottom: 24px;
+}
+.category-card {
+  background: var(--paper-light);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 20px 16px;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.3s ease;
+  overflow: hidden;
+}
+.category-card::before {
+  content: ""; position: absolute; top: 0; left: 0; width: 4px; height: 100%;
+  background: var(--cat-color, var(--gold));
+  transition: width 0.3s ease;
+}
+.category-card:hover, .category-card:active { transform: translateY(-2px); box-shadow: 0 6px 16px var(--shadow); }
+.category-card:hover::before { width: 6px; }
+.cat-icon { font-size: 32px; line-height: 1; margin-bottom: 8px; display: block; }
+.cat-name {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 16px; font-weight: 600; color: var(--ink);
+  margin-bottom: 4px;
+}
+.cat-name-en {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic; font-size: 13px; color: var(--ink-faint);
+  margin-bottom: 10px;
+}
+.cat-progress {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 11px; color: var(--ink-soft);
+  font-family: 'Cormorant Garamond', serif;
+}
+.progress-bar {
+  flex: 1; height: 2px; background: var(--paper-dark); border-radius: 1px; overflow: hidden;
+}
+.progress-fill {
+  height: 100%; background: var(--cat-color, var(--gold));
+  transition: width 0.5s ease;
+}
+
+/* 検索ボタン */
+.action-row {
+  display: flex; gap: 10px; margin-bottom: 20px;
+}
+.action-btn {
+  flex: 1; padding: 12px;
+  background: var(--paper-light); border: 1px solid var(--line);
+  border-radius: 4px; cursor: pointer;
+  font-family: 'Shippori Mincho', serif; font-size: 13px;
+  color: var(--ink); transition: all 0.2s ease;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.action-btn:hover { background: var(--paper-dark); }
+.action-btn .icon { font-size: 16px; }
+
+/* 統計表示 */
+.stats-card {
+  background: var(--paper-light); border: 1px solid var(--line);
+  border-radius: 4px; padding: 18px 20px; margin-bottom: 20px;
+  display: flex; justify-content: space-around;
+  position: relative;
+}
+.stats-card::before {
+  content: "Lexigraph"; position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+  background: var(--paper); padding: 0 12px;
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 12px; color: var(--ink-faint); letter-spacing: 0.1em;
+}
+.stat-item { text-align: center; }
+.stat-number {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 28px; font-weight: 600; color: var(--accent); line-height: 1;
+}
+.stat-label {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 10px; letter-spacing: 0.2em; color: var(--ink-faint);
+  margin-top: 4px;
+}
+
+/* 学習画面 */
+.study-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 0; border-bottom: 1px solid var(--line); margin-bottom: 24px;
+}
+.back-btn {
+  background: none; border: none; cursor: pointer;
+  font-family: 'Cormorant Garamond', serif; font-size: 14px;
+  color: var(--ink-soft); display: flex; align-items: center; gap: 4px;
+  padding: 4px 0;
+}
+.back-btn:hover { color: var(--accent); }
+.study-title-wrap { text-align: center; flex: 1; }
+.study-title {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 16px; font-weight: 600;
+}
+.study-counter {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 12px; color: var(--ink-faint);
+  letter-spacing: 0.1em;
+}
+.filter-btn {
+  background: none; border: 1px solid var(--line); border-radius: 4px;
+  padding: 6px 10px; cursor: pointer; font-size: 11px;
+  font-family: 'Shippori Mincho', serif; color: var(--ink-soft);
+}
+.filter-btn.active { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+
+/* 単語カード */
+.card-stack { perspective: 1200px; min-height: 420px; position: relative; }
+.word-card {
+  background: var(--paper-light);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 36px 24px;
+  min-height: 380px;
+  cursor: pointer;
+  position: relative;
+  box-shadow: 0 4px 20px var(--shadow);
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex; flex-direction: column;
+}
+.word-card.flipped { transform: rotateY(180deg); }
+.card-face {
+  position: absolute; inset: 36px 24px;
+  backface-visibility: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.card-back { transform: rotateY(180deg); }
+
+.card-corner {
+  position: absolute; top: 16px; font-family: 'Cormorant Garamond', serif;
+  font-size: 11px; color: var(--ink-faint); letter-spacing: 0.15em;
+}
+.card-corner-left { left: 20px; }
+.card-corner-right { right: 20px; }
+.level-stars { color: var(--gold); letter-spacing: 0.1em; }
+
+.word-emoji {
+  font-size: 64px; margin-bottom: 16px; line-height: 1;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));
+}
+.word-en {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 44px; font-weight: 500; color: var(--ink);
+  text-align: center; line-height: 1.1; margin-bottom: 8px;
+  word-break: break-word;
+}
+.word-ja {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 28px; font-weight: 500; color: var(--accent);
+  text-align: center; margin-bottom: 16px;
+}
+.example-divider {
+  width: 30px; height: 1px; background: var(--line);
+  margin: 12px auto 16px;
+}
+.example-en {
+  font-family: 'Crimson Pro', serif;
+  font-style: italic; font-size: 16px; color: var(--ink-soft);
+  text-align: center; line-height: 1.4; margin-bottom: 6px;
+}
+.example-ja {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 13px; color: var(--ink-faint); text-align: center;
+}
+
+.tap-hint {
+  position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 11px; color: var(--ink-faint); letter-spacing: 0.1em;
+  opacity: 0.7;
+}
+
+/* 音声ボタン */
+.audio-btn {
+  position: absolute; top: 16px; right: 50px;
+  background: var(--paper); border: 1px solid var(--line);
+  border-radius: 50%; width: 36px; height: 36px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; font-size: 16px; color: var(--ink-soft);
+  transition: all 0.2s ease;
+}
+.audio-btn:hover { background: var(--accent); color: var(--paper); border-color: var(--accent); transform: scale(1.1); }
+.audio-btn.playing { background: var(--accent); color: var(--paper); }
+
+/* アクションボタン */
+.card-actions {
+  display: flex; gap: 12px; margin-top: 20px;
+}
+.action-card-btn {
+  flex: 1; padding: 14px;
+  border: 1px solid var(--line); border-radius: 4px;
+  background: var(--paper-light); cursor: pointer;
+  font-family: 'Shippori Mincho', serif; font-size: 14px;
+  color: var(--ink); transition: all 0.2s ease;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.action-card-btn.primary {
+  background: var(--accent); color: var(--paper); border-color: var(--accent);
+}
+.action-card-btn.primary:hover { background: var(--ink); border-color: var(--ink); }
+.action-card-btn:hover { background: var(--paper-dark); }
+.action-card-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ナビゲーションボタン */
+.nav-row {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 16px;
+}
+.nav-btn {
+  background: none; border: 1px solid var(--line); border-radius: 4px;
+  padding: 8px 14px; cursor: pointer; font-size: 13px;
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  color: var(--ink-soft);
+}
+.nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.nav-btn:hover:not(:disabled) { background: var(--paper-dark); color: var(--ink); }
+
+/* 完了画面 */
+.completion-screen {
+  text-align: center; padding: 60px 20px;
+  animation: fadeIn 0.6s ease;
+}
+.completion-icon {
+  font-size: 64px; margin-bottom: 16px;
+}
+.completion-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 32px; font-weight: 500; color: var(--accent);
+  margin-bottom: 8px;
+}
+.completion-subtitle {
+  font-family: 'Shippori Mincho', serif;
+  font-size: 14px; color: var(--ink-soft); margin-bottom: 32px;
+}
+
+/* クイズモード */
+.quiz-question {
+  text-align: center; padding: 40px 20px;
+  background: var(--paper-light); border: 1px solid var(--line);
+  border-radius: 6px; margin-bottom: 20px;
+}
+.quiz-prompt {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 13px; color: var(--ink-faint); letter-spacing: 0.1em;
+  margin-bottom: 12px; text-transform: uppercase;
+}
+.quiz-word {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 42px; font-weight: 500; color: var(--ink);
+  margin-bottom: 8px;
+}
+.quiz-options { display: grid; gap: 10px; }
+.quiz-option {
+  background: var(--paper-light); border: 1px solid var(--line);
+  border-radius: 4px; padding: 16px;
+  font-family: 'Shippori Mincho', serif; font-size: 16px;
+  cursor: pointer; transition: all 0.2s ease;
+  color: var(--ink); text-align: left;
+}
+.quiz-option:hover { background: var(--paper-dark); }
+.quiz-option.correct { background: #6b8e5a; color: white; border-color: #6b8e5a; }
+.quiz-option.incorrect { background: var(--accent); color: white; border-color: var(--accent); }
+.quiz-option:disabled { cursor: default; }
+
+/* 検索画面 */
+.search-input {
+  width: 100%; padding: 14px 16px;
+  background: var(--paper-light); border: 1px solid var(--line);
+  border-radius: 4px;
+  font-family: 'Crimson Pro', 'Shippori Mincho', serif;
+  font-size: 16px; color: var(--ink);
+  margin-bottom: 16px;
+}
+.search-input:focus { outline: none; border-color: var(--accent); }
+.search-results { display: flex; flex-direction: column; gap: 8px; }
+.search-result {
+  background: var(--paper-light); border: 1px solid var(--line);
+  border-radius: 4px; padding: 12px 16px;
+  display: flex; justify-content: space-between; align-items: center;
+  cursor: pointer;
+}
+.search-result:hover { background: var(--paper-dark); }
+.result-en {
+  font-family: 'Cormorant Garamond', serif; font-size: 18px;
+  color: var(--ink); flex: 1;
+}
+.result-ja {
+  font-family: 'Shippori Mincho', serif; font-size: 14px;
+  color: var(--ink-soft);
+}
+.result-cat {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 11px; color: var(--ink-faint); margin-left: 12px;
+}
+
+/* レスポンシブ */
+@media (max-width: 380px) {
+  .word-en { font-size: 36px; }
+  .word-ja { font-size: 24px; }
+  .word-emoji { font-size: 56px; }
+  .category-grid { grid-template-columns: 1fr; }
+  .card-actions { flex-direction: column; }
+}
+
+@media (min-width: 600px) {
+  .category-grid { grid-template-columns: repeat(3, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header class="app-header">
+    <button class="theme-toggle" id="themeToggle" aria-label="テーマ切替">☾</button>
+    <h1 class="app-title"><em>Lexigraph</em></h1>
+    <p class="app-subtitle">vocabulary in context</p>
+  </header>
+
+  <!-- カテゴリ選択画面 -->
+  <main class="view active" id="view-home">
+    <div class="stats-card">
+      <div class="stat-item">
+        <div class="stat-number" id="totalLearned">0</div>
+        <div class="stat-label">LEARNED</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number" id="totalWords">0</div>
+        <div class="stat-label">TOTAL</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-number" id="totalProgress">0%</div>
+        <div class="stat-label">PROGRESS</div>
+      </div>
+    </div>
+
+    <div class="action-row">
+      <button class="action-btn" id="btnSearch"><span class="icon">🔍</span>検索</button>
+      <button class="action-btn" id="btnReview"><span class="icon">🔄</span>復習クイズ</button>
+    </div>
+
+    <div class="section-label">CATEGORIES</div>
+    <div class="category-grid" id="categoryGrid"></div>
+  </main>
+
+  <!-- 学習画面 -->
+  <main class="view" id="view-study">
+    <div class="study-header">
+      <button class="back-btn" id="btnBackHome">← <span>戻る</span></button>
+      <div class="study-title-wrap">
+        <div class="study-title" id="studyTitle"></div>
+        <div class="study-counter" id="studyCounter"></div>
+      </div>
+      <button class="filter-btn" id="btnFilter">★ All</button>
+    </div>
+
+    <div class="card-stack" id="cardStack"></div>
+
+    <div class="nav-row">
+      <button class="nav-btn" id="btnPrev">← prev</button>
+      <button class="nav-btn" id="btnShuffle">⤬ shuffle</button>
+      <button class="nav-btn" id="btnNext">next →</button>
+    </div>
+  </main>
+
+  <!-- クイズ画面 -->
+  <main class="view" id="view-quiz">
+    <div class="study-header">
+      <button class="back-btn" id="btnBackQuiz">← <span>戻る</span></button>
+      <div class="study-title-wrap">
+        <div class="study-title">復習クイズ</div>
+        <div class="study-counter" id="quizCounter"></div>
+      </div>
+      <span style="width: 60px"></span>
+    </div>
+    <div id="quizContent"></div>
+  </main>
+
+  <!-- 検索画面 -->
+  <main class="view" id="view-search">
+    <div class="study-header">
+      <button class="back-btn" id="btnBackSearch">← <span>戻る</span></button>
+      <div class="study-title-wrap">
+        <div class="study-title">単語検索</div>
+      </div>
+      <span style="width: 60px"></span>
+    </div>
+    <input type="text" class="search-input" id="searchInput" placeholder="英語または日本語で検索..." autocomplete="off">
+    <div class="search-results" id="searchResults"></div>
+  </main>
+</div>
+
+<script src="data.js"></script>
+<script>
+// ============ ストレージ管理 ============
+const STORAGE_KEY = 'lexigraph_v1';
+const THEME_KEY = 'lexigraph_theme';
+
+function loadProgress() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || { learned: {}, lastSeen: {} };
+  } catch { return { learned: {}, lastSeen: {} }; }
+}
+function saveProgress(data) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+let progress = loadProgress();
+
+function isLearned(catId, wordEn) {
+  return progress.learned[`${catId}::${wordEn}`] === true;
+}
+function setLearned(catId, wordEn, value) {
+  const key = `${catId}::${wordEn}`;
+  if (value) {
+    progress.learned[key] = true;
+    progress.lastSeen[key] = Date.now();
+  } else {
+    delete progress.learned[key];
+  }
+  saveProgress(progress);
+}
+
+// ============ テーマ切替 ============
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('themeToggle').textContent = theme === 'dark' ? '☀' : '☾';
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#1f1c18' : '#f5efe4');
+}
+const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
+applyTheme(savedTheme);
+document.getElementById('themeToggle').addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme') || 'light';
+  const next = current === 'dark' ? 'light' : 'dark';
+  localStorage.setItem(THEME_KEY, next);
+  applyTheme(next);
+});
+
+// ============ 画面遷移 ============
+function showView(viewId) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(viewId).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+// ============ ホーム画面描画 ============
+function renderHome() {
+  const grid = document.getElementById('categoryGrid');
+  grid.innerHTML = '';
+
+  let totalLearned = 0;
+  let totalWords = 0;
+
+  VOCAB_DATA.categories.forEach(cat => {
+    const learnedInCat = cat.words.filter(w => isLearned(cat.id, w.en)).length;
+    totalLearned += learnedInCat;
+    totalWords += cat.words.length;
+    const pct = cat.words.length > 0 ? Math.round((learnedInCat / cat.words.length) * 100) : 0;
+
+    const card = document.createElement('div');
+    card.className = 'category-card';
+    card.style.setProperty('--cat-color', cat.color);
+    card.innerHTML = `
+      <span class="cat-icon">${cat.icon}</span>
+      <div class="cat-name">${cat.name}</div>
+      <div class="cat-name-en">${cat.name_en}</div>
+      <div class="cat-progress">
+        <span>${learnedInCat}/${cat.words.length}</span>
+        <div class="progress-bar"><div class="progress-fill" style="width: ${pct}%"></div></div>
+        <span>${pct}%</span>
+      </div>
+    `;
+    card.addEventListener('click', () => startStudy(cat.id));
+    grid.appendChild(card);
+  });
+
+  document.getElementById('totalLearned').textContent = totalLearned;
+  document.getElementById('totalWords').textContent = totalWords;
+  document.getElementById('totalProgress').textContent = totalWords > 0 ? Math.round((totalLearned / totalWords) * 100) + '%' : '0%';
+}
+
+// ============ 学習画面 ============
+let currentCat = null;
+let currentWords = [];
+let currentIndex = 0;
+let levelFilter = 0; // 0 = all, 1/2/3 = specific level
+
+function startStudy(catId) {
+  currentCat = VOCAB_DATA.categories.find(c => c.id === catId);
+  if (!currentCat) return;
+  levelFilter = 0;
+  applyFilter();
+  currentIndex = 0;
+  document.getElementById('studyTitle').textContent = `${currentCat.icon} ${currentCat.name}`;
+  showView('view-study');
+  renderCard();
+}
+
+function applyFilter() {
+  if (levelFilter === 0) {
+    currentWords = [...currentCat.words];
+  } else {
+    currentWords = currentCat.words.filter(w => w.level === levelFilter);
+  }
+  document.getElementById('btnFilter').textContent = levelFilter === 0 ? '★ All' : '★'.repeat(levelFilter);
+  document.getElementById('btnFilter').classList.toggle('active', levelFilter !== 0);
+}
+
+document.getElementById('btnFilter').addEventListener('click', () => {
+  levelFilter = (levelFilter + 1) % 4;
+  applyFilter();
+  if (currentWords.length === 0) {
+    levelFilter = 0;
+    applyFilter();
+    return;
+  }
+  currentIndex = 0;
+  renderCard();
+});
+
+function levelStars(n) {
+  return '★'.repeat(n) + '☆'.repeat(3 - n);
+}
+
+function renderCard() {
+  const stack = document.getElementById('cardStack');
+  if (currentWords.length === 0) {
+    stack.innerHTML = '<div class="completion-screen"><div class="completion-icon">📚</div><div class="completion-title">No words</div></div>';
+    return;
+  }
+  const word = currentWords[currentIndex];
+  document.getElementById('studyCounter').textContent = `${currentIndex + 1} / ${currentWords.length}`;
+  const learned = isLearned(currentCat.id, word.en);
+
+  stack.innerHTML = `
+    <div class="word-card" id="wordCard">
+      <div class="card-face card-front">
+        <div class="card-corner card-corner-left">№ ${String(currentIndex + 1).padStart(3, '0')}</div>
+        <div class="card-corner card-corner-right level-stars">${levelStars(word.level)}</div>
+        <button class="audio-btn" id="audioBtn" aria-label="発音">🔊</button>
+        <div class="word-emoji">${word.emoji}</div>
+        <div class="word-en">${word.en}</div>
+        <div class="tap-hint">— tap to reveal —</div>
+      </div>
+      <div class="card-face card-back">
+        <div class="card-corner card-corner-left">№ ${String(currentIndex + 1).padStart(3, '0')}</div>
+        <div class="card-corner card-corner-right level-stars">${levelStars(word.level)}</div>
+        <div class="word-emoji" style="font-size: 40px; margin-bottom: 8px;">${word.emoji}</div>
+        <div class="word-en" style="font-size: 28px; margin-bottom: 4px;">${word.en}</div>
+        <div class="word-ja">${word.ja}</div>
+        <div class="example-divider"></div>
+        <div class="example-en">"${word.example_en}"</div>
+        <div class="example-ja">${word.example_ja}</div>
+      </div>
+    </div>
+    <div class="card-actions">
+      <button class="action-card-btn" id="btnNotYet">${learned ? '未習得に戻す' : 'まだ覚えてない'}</button>
+      <button class="action-card-btn primary" id="btnLearned">${learned ? '✓ 覚えた' : '覚えた!'}</button>
+    </div>
+  `;
+
+  const card = document.getElementById('wordCard');
+  card.addEventListener('click', (e) => {
+    if (e.target.closest('.audio-btn')) return;
+    card.classList.toggle('flipped');
+  });
+
+  document.getElementById('audioBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    speak(word.en, e.currentTarget);
+  });
+
+  document.getElementById('btnLearned').addEventListener('click', (e) => {
+    e.stopPropagation();
+    setLearned(currentCat.id, word.en, true);
+    if (currentIndex < currentWords.length - 1) {
+      currentIndex++;
+      renderCard();
+    } else {
+      showCompletion();
+    }
+  });
+
+  document.getElementById('btnNotYet').addEventListener('click', (e) => {
+    e.stopPropagation();
+    setLearned(currentCat.id, word.en, false);
+    if (currentIndex < currentWords.length - 1) {
+      currentIndex++;
+      renderCard();
+    }
+  });
+
+  document.getElementById('btnPrev').disabled = currentIndex === 0;
+  document.getElementById('btnNext').disabled = currentIndex >= currentWords.length - 1;
+}
+
+function showCompletion() {
+  const stack = document.getElementById('cardStack');
+  stack.innerHTML = `
+    <div class="completion-screen">
+      <div class="completion-icon">✦</div>
+      <div class="completion-title">Well done</div>
+      <div class="completion-subtitle">このカテゴリを一巡しました</div>
+      <button class="action-card-btn primary" onclick="document.getElementById('btnBackHome').click()" style="max-width: 200px; margin: 0 auto;">カテゴリ一覧へ</button>
+    </div>
+  `;
+}
+
+document.getElementById('btnPrev').addEventListener('click', () => {
+  if (currentIndex > 0) { currentIndex--; renderCard(); }
+});
+document.getElementById('btnNext').addEventListener('click', () => {
+  if (currentIndex < currentWords.length - 1) { currentIndex++; renderCard(); }
+});
+document.getElementById('btnShuffle').addEventListener('click', () => {
+  for (let i = currentWords.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [currentWords[i], currentWords[j]] = [currentWords[j], currentWords[i]];
+  }
+  currentIndex = 0;
+  renderCard();
+});
+
+document.getElementById('btnBackHome').addEventListener('click', () => {
+  renderHome();
+  showView('view-home');
+});
+
+// ============ 音声機能 ============
+let speechVoices = [];
+function loadVoices() {
+  speechVoices = window.speechSynthesis.getVoices();
+}
+loadVoices();
+if (window.speechSynthesis) {
+  window.speechSynthesis.onvoiceschanged = loadVoices;
+}
+
+function speak(text, btnEl) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = 'en-US';
+  utt.rate = 0.9;
+  // 英語の音声を優先選択
+  const enVoice = speechVoices.find(v => v.lang.startsWith('en-US') && v.name.includes('Female'))
+    || speechVoices.find(v => v.lang.startsWith('en-US'))
+    || speechVoices.find(v => v.lang.startsWith('en'));
+  if (enVoice) utt.voice = enVoice;
+
+  if (btnEl) btnEl.classList.add('playing');
+  utt.onend = () => { if (btnEl) btnEl.classList.remove('playing'); };
+  utt.onerror = () => { if (btnEl) btnEl.classList.remove('playing'); };
+  window.speechSynthesis.speak(utt);
+}
+
+// 長押しで遅く再生
+let pressTimer = null;
+document.addEventListener('mousedown', handlePress);
+document.addEventListener('touchstart', handlePress, { passive: true });
+document.addEventListener('mouseup', clearPress);
+document.addEventListener('touchend', clearPress);
+document.addEventListener('mouseleave', clearPress);
+
+function handlePress(e) {
+  const btn = e.target.closest('.audio-btn');
+  if (!btn) return;
+  pressTimer = setTimeout(() => {
+    const word = currentWords[currentIndex];
+    if (!word) return;
+    window.speechSynthesis.cancel();
+    const utt = new SpeechSynthesisUtterance(word.en);
+    utt.lang = 'en-US';
+    utt.rate = 0.55;
+    const enVoice = speechVoices.find(v => v.lang.startsWith('en-US')) || speechVoices.find(v => v.lang.startsWith('en'));
+    if (enVoice) utt.voice = enVoice;
+    btn.classList.add('playing');
+    utt.onend = () => btn.classList.remove('playing');
+    window.speechSynthesis.speak(utt);
+    pressTimer = 'fired';
+  }, 500);
+}
+function clearPress() {
+  if (pressTimer && pressTimer !== 'fired') clearTimeout(pressTimer);
+  pressTimer = null;
+}
+
+// ============ クイズモード ============
+let quizWords = [];
+let quizIndex = 0;
+let quizScore = 0;
+
+document.getElementById('btnReview').addEventListener('click', () => {
+  // 学習済み単語を集める
+  const allLearned = [];
+  VOCAB_DATA.categories.forEach(cat => {
+    cat.words.forEach(w => {
+      if (isLearned(cat.id, w.en)) {
+        allLearned.push({ ...w, catId: cat.id, catName: cat.name });
+      }
+    });
+  });
+
+  if (allLearned.length < 4) {
+    alert('クイズには学習済みの単語が4つ以上必要です。\nまずいくつかカテゴリを学習してください。');
+    return;
+  }
+
+  // シャッフルして最大20問
+  for (let i = allLearned.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [allLearned[i], allLearned[j]] = [allLearned[j], allLearned[i]];
+  }
+  quizWords = allLearned.slice(0, Math.min(20, allLearned.length));
+  quizIndex = 0;
+  quizScore = 0;
+  showView('view-quiz');
+  renderQuiz();
+});
+
+function renderQuiz() {
+  const content = document.getElementById('quizContent');
+  if (quizIndex >= quizWords.length) {
+    content.innerHTML = `
+      <div class="completion-screen">
+        <div class="completion-icon">✦</div>
+        <div class="completion-title">${quizScore} / ${quizWords.length}</div>
+        <div class="completion-subtitle">正答率 ${Math.round(quizScore / quizWords.length * 100)}%</div>
+        <button class="action-card-btn primary" onclick="document.getElementById('btnBackQuiz').click()" style="max-width: 200px; margin: 0 auto;">ホームへ戻る</button>
+      </div>
+    `;
+    return;
+  }
+
+  document.getElementById('quizCounter').textContent = `${quizIndex + 1} / ${quizWords.length}`;
+  const word = quizWords[quizIndex];
+
+  // 同カテゴリから3つの誤答を選ぶ(なければ全カテゴリから)
+  let pool = VOCAB_DATA.categories
+    .find(c => c.id === word.catId).words
+    .filter(w => w.en !== word.en);
+  if (pool.length < 3) {
+    pool = [];
+    VOCAB_DATA.categories.forEach(c => c.words.forEach(w => {
+      if (w.en !== word.en) pool.push(w);
+    }));
+  }
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const wrongs = pool.slice(0, 3);
+  const options = [...wrongs, word].sort(() => Math.random() - 0.5);
+
+  content.innerHTML = `
+    <div class="quiz-question">
+      <div class="quiz-prompt">What does this mean?</div>
+      <div class="quiz-word">${word.en}</div>
+      <button class="audio-btn" id="quizAudio" style="position: static; margin-top: 12px;">🔊</button>
+    </div>
+    <div class="quiz-options" id="quizOptions">
+      ${options.map((opt, i) => `<button class="quiz-option" data-correct="${opt.en === word.en}">${opt.ja}</button>`).join('')}
+    </div>
+  `;
+
+  document.getElementById('quizAudio').addEventListener('click', (e) => speak(word.en, e.currentTarget));
+
+  document.querySelectorAll('.quiz-option').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const correct = btn.dataset.correct === 'true';
+      if (correct) {
+        btn.classList.add('correct');
+        quizScore++;
+      } else {
+        btn.classList.add('incorrect');
+        document.querySelectorAll('.quiz-option').forEach(b => {
+          if (b.dataset.correct === 'true') b.classList.add('correct');
+        });
+      }
+      document.querySelectorAll('.quiz-option').forEach(b => b.disabled = true);
+      setTimeout(() => { quizIndex++; renderQuiz(); }, 1200);
+    });
+  });
+}
+
+document.getElementById('btnBackQuiz').addEventListener('click', () => {
+  renderHome(); showView('view-home');
+});
+
+// ============ 検索 ============
+document.getElementById('btnSearch').addEventListener('click', () => {
+  showView('view-search');
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchResults').innerHTML = '';
+  setTimeout(() => document.getElementById('searchInput').focus(), 100);
+});
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  const results = document.getElementById('searchResults');
+  if (!q) { results.innerHTML = ''; return; }
+
+  const matches = [];
+  VOCAB_DATA.categories.forEach(cat => {
+    cat.words.forEach(w => {
+      if (w.en.toLowerCase().includes(q) || w.ja.toLowerCase().includes(q)) {
+        matches.push({ ...w, catId: cat.id, catName: cat.name, catIcon: cat.icon });
+      }
+    });
+  });
+
+  if (matches.length === 0) {
+    results.innerHTML = '<div style="text-align: center; color: var(--ink-faint); padding: 20px; font-style: italic;">No matches</div>';
+    return;
+  }
+
+  results.innerHTML = matches.slice(0, 50).map(m => `
+    <div class="search-result" data-cat="${m.catId}" data-en="${m.en}">
+      <span class="result-en">${m.en}</span>
+      <span class="result-ja">${m.ja}</span>
+      <span class="result-cat">${m.catIcon} ${m.catName}</span>
+    </div>
+  `).join('');
+
+  document.querySelectorAll('.search-result').forEach(el => {
+    el.addEventListener('click', () => {
+      const catId = el.dataset.cat;
+      const wordEn = el.dataset.en;
+      currentCat = VOCAB_DATA.categories.find(c => c.id === catId);
+      levelFilter = 0;
+      applyFilter();
+      currentIndex = currentWords.findIndex(w => w.en === wordEn);
+      if (currentIndex < 0) currentIndex = 0;
+      document.getElementById('studyTitle').textContent = `${currentCat.icon} ${currentCat.name}`;
+      showView('view-study');
+      renderCard();
+    });
+  });
+});
+
+document.getElementById('btnBackSearch').addEventListener('click', () => {
+  renderHome(); showView('view-home');
+});
+
+// ============ 初期化 ============
+renderHome();
+
+// PWA: Service Worker(オプション、GitHub Pages配置時に有効化)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
